@@ -1,0 +1,445 @@
+{
+  "type": "record",
+  "name": "EmailMessage",
+  "namespace": "com.example.messaging.email.v1",
+  "doc": "Kafka contract for a received email or an outbound send request. The Kafka topic or surrounding application context determines which it is. The parsed fields are not a lossless representation of the original message.",
+  "fields": [
+    {
+      "name": "id",
+      "type": {
+        "type": "string",
+        "logicalType": "uuid"
+      },
+      "doc": "Stable logical email identifier used to correlate events for the same email, even before a Message-ID header exists."
+    },
+    {
+      "name": "identification",
+      "type": {
+        "type": "record",
+        "name": "Identification",
+        "fields": [
+          {
+            "name": "messageId",
+            "type": [
+              "null",
+              "string"
+            ],
+            "default": null,
+            "doc": "Message-ID header value as a single identifier including angle brackets. Null if missing or not yet assigned."
+          },
+          {
+            "name": "subject",
+            "type": [
+              "null",
+              "string"
+            ],
+            "default": null,
+            "doc": "Decoded Subject header. Null means absent; an empty string means present but empty."
+          },
+          {
+            "name": "inReplyTo",
+            "type": {
+              "type": "array",
+              "items": "string"
+            },
+            "default": [],
+            "doc": "Message identifiers from the In-Reply-To header, in header order, using the same format as messageId."
+          },
+          {
+            "name": "references",
+            "type": {
+              "type": "array",
+              "items": "string"
+            },
+            "default": [],
+            "doc": "Message identifiers from the References header, in header order, using the same format as messageId."
+          }
+        ]
+      },
+      "default": {
+        "messageId": null,
+        "subject": null,
+        "inReplyTo": [],
+        "references": []
+      },
+      "doc": "RFC 5322 message identification, subject, and threading headers."
+    },
+    {
+      "name": "originator",
+      "type": {
+        "type": "record",
+        "name": "Originator",
+        "fields": [
+          {
+            "name": "from",
+            "type": {
+              "type": "array",
+              "items": {
+                "type": "record",
+                "name": "EmailAddress",
+                "fields": [
+                  {
+                    "name": "address",
+                    "type": "string",
+                    "doc": "Mailbox addr-spec, without display name or enclosing angle brackets."
+                  },
+                  {
+                    "name": "displayName",
+                    "type": [
+                      "null",
+                      "string"
+                    ],
+                    "default": null,
+                    "doc": "Decoded display name, if present."
+                  }
+                ]
+              }
+            },
+            "doc": "Author mailboxes from the From header. For outbound requests, provide at least one author and provide sender when there is more than one."
+          },
+          {
+            "name": "sender",
+            "type": [
+              "null",
+              "EmailAddress"
+            ],
+            "default": null,
+            "doc": "Mailbox in the Sender header, not the SMTP envelope sender. Null when the header is absent."
+          },
+          {
+            "name": "replyTo",
+            "type": {
+              "type": "array",
+              "items": "EmailAddress"
+            },
+            "default": [],
+            "doc": "Mailboxes in the Reply-To header. Address groups are flattened to their member mailboxes."
+          }
+        ]
+      },
+      "doc": "Author, sender, and reply addresses from the message headers."
+    },
+    {
+      "name": "destinationAddress",
+      "type": {
+        "type": "record",
+        "name": "DestinationAddress",
+        "fields": [
+          {
+            "name": "to",
+            "type": {
+              "type": "array",
+              "items": "EmailAddress"
+            },
+            "default": [],
+            "doc": "Primary recipients in the To header."
+          },
+          {
+            "name": "cc",
+            "type": {
+              "type": "array",
+              "items": "EmailAddress"
+            },
+            "default": [],
+            "doc": "Copy recipients in the Cc header."
+          },
+          {
+            "name": "bcc",
+            "type": {
+              "type": "array",
+              "items": "EmailAddress"
+            },
+            "default": [],
+            "doc": "Blind recipients. When sending, deliver to these addresses without exposing them in transmitted headers. When receiving, populate only from the message's Bcc header."
+          }
+        ]
+      },
+      "default": {
+        "to": [],
+        "cc": [],
+        "bcc": []
+      },
+      "doc": "Logical recipients, not a record of the SMTP envelope. Address groups are flattened to their member mailboxes."
+    },
+    {
+      "name": "sentAt",
+      "type": [
+        "null",
+        {
+          "type": "long",
+          "logicalType": "timestamp-millis"
+        }
+      ],
+      "default": null,
+      "doc": "UTC instant parsed from the message's Date header, or null if absent or unparseable. It does not record actual transmission or delivery."
+    },
+    {
+      "name": "customHeaders",
+      "type": {
+        "type": "map",
+        "values": {
+          "type": "array",
+          "items": "string"
+        }
+      },
+      "default": {},
+      "doc": "Selected headers not modeled elsewhere. Use lowercase header names and preserve occurrence order within each name."
+    },
+    {
+      "name": "body",
+      "type": {
+        "type": "record",
+        "name": "MailBody",
+        "fields": [
+          {
+            "name": "textPlain",
+            "type": [
+              "null",
+              "string"
+            ],
+            "default": null,
+            "doc": "Decoded plain-text body, if available."
+          },
+          {
+            "name": "textHtml",
+            "type": [
+              "null",
+              "string"
+            ],
+            "default": null,
+            "doc": "Decoded HTML body, if available. This field does not imply the HTML is safe to render."
+          },
+          {
+            "name": "plainSourceCharset",
+            "type": [
+              "null",
+              "string"
+            ],
+            "default": null,
+            "doc": "Charset declared by the source MIME part for textPlain, if known."
+          },
+          {
+            "name": "htmlSourceCharset",
+            "type": [
+              "null",
+              "string"
+            ],
+            "default": null,
+            "doc": "Charset declared by the source MIME part for textHtml, if known."
+          }
+        ]
+      },
+      "default": {
+        "textPlain": null,
+        "textHtml": null,
+        "plainSourceCharset": null,
+        "htmlSourceCharset": null
+      },
+      "doc": "Decoded body representations. Both can be present; both can be null when no text body is available."
+    },
+    {
+      "name": "attachments",
+      "type": {
+        "type": "array",
+        "items": {
+          "type": "record",
+          "name": "Attachment",
+          "fields": [
+            {
+              "name": "filename",
+              "type": [
+                "null",
+                "string"
+              ],
+              "default": null,
+              "doc": "Original decoded filename, if supplied. Not a storage key."
+            },
+            {
+              "name": "contentType",
+              "type": "string",
+              "doc": "Media type of the attachment, for example application/pdf."
+            },
+            {
+              "name": "sizeBytes",
+              "type": "long",
+              "doc": "Non-negative byte length of the stored attachment payload after MIME transfer decoding."
+            },
+            {
+              "name": "contentId",
+              "type": [
+                "null",
+                "string"
+              ],
+              "default": null,
+              "doc": "MIME Content-ID without the enclosing angle brackets or cid: prefix."
+            },
+            {
+              "name": "isInline",
+              "type": "boolean",
+              "default": false,
+              "doc": "Whether the attachment is intended for inline presentation."
+            },
+            {
+              "name": "sha256",
+              "type": [
+                "null",
+                "string"
+              ],
+              "default": null,
+              "doc": "SHA-256 digest of the exact stored bytes, as 64 lowercase hex characters."
+            },
+            {
+              "name": "storage",
+              "type": {
+                "type": "record",
+                "name": "S3Reference",
+                "fields": [
+                  {
+                    "name": "bucket",
+                    "type": "string"
+                  },
+                  {
+                    "name": "key",
+                    "type": "string"
+                  },
+                  {
+                    "name": "versionId",
+                    "type": [
+                      "null",
+                      "string"
+                    ],
+                    "default": null,
+                    "doc": "Object version when available. If omitted, use a key whose contents will not be overwritten."
+                  }
+                ]
+              },
+              "doc": "S3 location of the stored attachment bytes."
+            }
+          ]
+        }
+      },
+      "default": [],
+      "doc": "Attachments and inline MIME parts with externally stored payloads."
+    },
+    {
+      "name": "originalMessage",
+      "type": [
+        "null",
+        "S3Reference"
+      ],
+      "default": null,
+      "doc": "S3 location of the exact original raw message bytes, when retained. Not a reconstruction from the parsed fields."
+    },
+    {
+      "name": "smime",
+      "type": [
+        "null",
+        {
+          "type": "record",
+          "name": "SmimeInfo",
+          "fields": [
+            {
+              "name": "outboundPolicy",
+              "type": [
+                "null",
+                {
+                  "type": "record",
+                  "name": "SmimeOutboundPolicy",
+                  "fields": [
+                    {
+                      "name": "sign",
+                      "type": "boolean",
+                      "default": false
+                    },
+                    {
+                      "name": "encrypt",
+                      "type": "boolean",
+                      "default": false
+                    }
+                  ]
+                }
+              ],
+              "default": null,
+              "doc": "S/MIME operations requested for sending. Null means no explicit policy was supplied."
+            },
+            {
+              "name": "inboundResult",
+              "type": [
+                "null",
+                {
+                  "type": "record",
+                  "name": "SmimeInboundResult",
+                  "fields": [
+                    {
+                      "name": "verificationStatus",
+                      "type": {
+                        "type": "enum",
+                        "name": "SmimeVerificationStatus",
+                        "symbols": [
+                          "NOT_APPLICABLE",
+                          "NOT_ATTEMPTED",
+                          "VERIFIED",
+                          "FAILED_INVALID_SIGNATURE",
+                          "FAILED_UNTRUSTED_CERT",
+                          "FAILED_EXPIRED_CERT",
+                          "FAILED_REVOKED_CERT",
+                          "FAILED_OTHER"
+                        ]
+                      },
+                      "doc": "Signature verification result. Use NOT_APPLICABLE only when no signature is present and NOT_ATTEMPTED when verification did not run, including when a signature could not be inspected."
+                    },
+                    {
+                      "name": "decryptionStatus",
+                      "type": {
+                        "type": "enum",
+                        "name": "SmimeDecryptionStatus",
+                        "symbols": [
+                          "NOT_APPLICABLE",
+                          "NOT_ATTEMPTED",
+                          "DECRYPTED",
+                          "FAILED"
+                        ]
+                      },
+                      "doc": "Decryption result, independent of signature verification. NOT_APPLICABLE means the message was not encrypted."
+                    },
+                    {
+                      "name": "signerEmail",
+                      "type": [
+                        "null",
+                        "string"
+                      ],
+                      "default": null,
+                      "doc": "Email address extracted from the signer certificate, if available. Its presence is not evidence of verification."
+                    },
+                    {
+                      "name": "certificateThumbprint",
+                      "type": [
+                        "null",
+                        "string"
+                      ],
+                      "default": null,
+                      "doc": "SHA-256 fingerprint of the DER-encoded signer certificate, as 64 lowercase hex characters."
+                    },
+                    {
+                      "name": "verificationDetails",
+                      "type": [
+                        "null",
+                        "string"
+                      ],
+                      "default": null,
+                      "doc": "Optional sanitized detail about a verification or decryption failure."
+                    }
+                  ]
+                }
+              ],
+              "default": null,
+              "doc": "S/MIME processing results for a received message."
+            }
+          ]
+        }
+      ],
+      "default": null,
+      "doc": "Optional S/MIME metadata. For a send request, populate only outboundPolicy; for a received message, populate only inboundResult."
+    }
+  ]
+}
